@@ -1,14 +1,50 @@
-# Atoms Research · YouTube topic discovery and research assistant
+# Atoms Research · YouTube topic discovery and evidence-backed video briefs
 
-**PRD v3.0 · First product in the YouTube creator suite**
+**PRD v3.1 · 17 December 2026 · Implementation baseline for the independent Research application**
 
-A creator should be able to answer “What should I cover on YouTube today, why now, and what original angle can I take?” The home screen opens topic discovery. PDF chat is an optional research tool. This PRD supersedes the document-first v2 priorities. See [Engineering](ENGINEERING.md) for deployment and [Creator handoff](YOUTUBE.md) for cross-project examples.
+> A creator opens Research, discovers what is popular on YouTube and what is emerging in independent coverage, checks the sources, then leaves with an original video brief they can use immediately.
 
-## Outcome and boundaries
+**Primary question** — “What should I make for my channel today, why now, and what can I responsibly say?”
 
-The first release helps a creator discover, verify, shortlist and brief an idea for a YouTube Short or a longer video. A trend in current reporting, a popular YouTube video and an AI suggestion are three different things. Label each result at its source. Never invent popularity, claim guaranteed views, infer a regional trend from language alone or imply that a public search samples all YouTube uploads.
+**Release boundary** — Research ends with an editable, sourced brief. The creator can use it manually or import it into Atoms YouTube Agent. Script production, rendering, channel management and publishing remain separate. No sibling app, old production database or paid generation service is required.
 
-**Starter** · The sample uses synthetic fixtures. It filters examples by niche, checks freshness and independent publisher counts, removes previous topics and offers a hook. It still accepts the old embeddings question for regression coverage. All live providers and authenticated persistence are planned features. Record actual evidence in PROJECT_STATUS.md.
+### Reading order
+
+1. [What works and what to build next](#delivery-baseline)
+2. [Acceptance walkthrough](#acceptance-walkthrough)
+3. [Milestones and implementation tickets](#milestones-and-implementation-tickets)
+4. [Discovery experience](#discovery-experience) and [signal design](#signal-design)
+5. [Backend contract](#backend-contract) and [data lifecycle](#data-lifecycle)
+6. [Brief export contract](#brief-export-contract)
+7. [Deployment and recovery](#deployment-and-recovery) and [release decision](#release-decision)
+
+## Delivery baseline
+
+| Area | Current evidence | Required next outcome |
+|---|---|---|
+| Local starter | React form, niche chips, sample ranking, FastAPI health and demo, responsive checks and six backend tests | Keep fast keyless sample access on /demo. |
+| Hosting | Render Blueprint, Vercel configuration and CI files exist. Hosted proof is pending in PROJECT_STATUS.md. | Record release commit, passing CI, HTTPS URLs, deep link and wake-up test. |
+| Live discovery | No live API calls in the starter | One live regional YouTube chart alongside independently sourced news. |
+| Product | Sample results only | Private saves, discovery history, grounded chat and a downloadable brief. |
+| Future | Separate document specification | Optional private library after the creator workflow is usable. |
+
+**P0** covers AR-01 through AR-09 plus AR-12 release checks. AR-07 includes the watchlist data model and manual notes. **P1** covers AR-10 competitor coverage and AR-11 private documents. Repeat the relevant release checks for each increment. The first beta must work without R2, a connected YouTube channel or competitor tracking. Shooting for ₹0 is a design constraint for light personal use, never a guarantee of availability.
+
+**Proposed defaults** in this document include thresholds, limits, regions and UX targets. Treat them as configurable decisions. Measure them on the actual deployment before raising caps.
+
+## Acceptance walkthrough
+
+Use a frozen clock of 2026-12-17 12:00 UTC. All example headlines and observations below are fictional test data.
+
+1. A creator chooses AI, IN, English, Short, 48 hours and ten ideas. The region scopes the YouTube request. The news panel is marked global unless its feeds support regional filtering.
+2. The chart adapter returns a test video. Display its attributed title, channel, direct link and observation time. A different panel shows two independent reports about a small offline AI model, published 12 and 20 hours ago. A syndicated copy and a 49-hour-old item add no weight.
+3. With full keyword relevance and no previous coverage, the editorial score is 30 for freshness + 20 for corroboration + 20 for relevance + 10 for novelty = **80/100**. The card explains that score. Changing the chart view count must leave it unchanged.
+4. The creator asks “Does the model work on all phones?” The excerpts describe one test device. Correct behavior is to state that the sources establish only that test, cite the passage and decline to generalize.
+5. The creator saves the idea, writes an original angle, generates five title options and selects one. They edit the claim and review the supporting excerpt again. Download JSON and Markdown. Reopen the saved brief after a refresh.
+6. Mark the topic covered. The same stable story ID disappears from new recommendations. A related story with a material update appears with a prior-coverage warning. Another account cannot see the saved brief or the first creator’s decision.
+7. Repeat with the YouTube adapter unavailable. Report a partial result, preserve news and show a retry. With no eligible news, keep the chart visible and say “No independently confirmed stories in this window.” Never fill a live response with samples.
+
+**First live acceptance** — Run the equivalent workflow on actual data without relying on a particular news event. A truthful empty state verifies filtering but does not demonstrate a successful cited brief. Use the deterministic fixture for repeatable CI and record live evidence separately.
 
 ## Milestones and implementation tickets
 
@@ -82,16 +118,167 @@ MongoDB atoms_research holds users, sessions, discovery_runs, permitted sources,
 
 Use the shared engineering configuration plus YOUTUBE_API_KEY for public YouTube data, QDRANT_TOPIC_COLLECTION=research_topics and a server-configured daily budget. No private YouTube channel OAuth is required for public discovery. Keep Google sign-in separate. Existing credentials must remain server-side. Never copy the old application environment wholesale.
 
-## UX and release tests
+## Screen and interaction specification
 
-Preserve the jade theme and Motion transitions. Use an accessible filter bar, separate evidence and video sections, mobile filter sheet, compact saved list and keyboard-operable source drawer. Test at 360, 390, 768 and 1440 px, reduced motion, slow API, expired quota, partial outages and genuinely empty results.
+| Route | Primary action | Required states |
+|---|---|---|
+| /demo | Try the three sample niches without credentials | Permanent sample label, no provider traffic, no private history |
+| /discover | Set filters, run discovery and inspect provider status | First visit, loading, partial, empty, stale, quota, retry |
+| /explorer | Search public YouTube videos after explicit submission | Provider order, direct links, timestamp, unavailable counts, no automatic pagination |
+| /topics/:id | Compare sources and select an angle | Corroborated, missing evidence, possible repeat, covered, dismissed |
+| /saved and /history | Restore a topic, continue a draft or repeat a query | Search, filters, cursor pagination, confirmed removal |
+| /topics/:id/chat | Ask follow-ups against selected evidence | Retrieving, validated answer, insufficient evidence, retryable failure |
+| /briefs/:id | Review claims, edit copy and export | Unsaved changes, saving, saved revision, stale revision, source removed |
+| /settings | View limits, edit defaults, sign out or delete data | Confirmation, pending cleanup and revoked session |
 
-- Freeze time and supply a 12-hour story from two independent publishers, a syndicated copy, a 49-hour story and a covered topic. At 48 hours only the first qualifies. With full relevance and novelty its priority is 80. Verify one publisher, one paper mirror and future dates cannot qualify.
-- Empty news with a valid regional chart must display the chart independently. Failed YouTube requests must never convert news into a YouTube trend. Test hidden counts, duplicate video IDs and 429 handling.
-- Evaluate 20 answerable and five unsupported questions. Target 17/20 correct passages in the top five, 5/5 abstentions, zero fabricated references and zero cross-owner access.
-- Generate and reopen a brief, remove one source, verify the missing citation is flagged and recheck import in the video planner. Test a fresh account with no connected channel.
-- Verify no live paid operation on the demo path. Document actual deployed URLs, test evidence and unresolved limitations.
+**Desktop layout** — Compact left navigation, full-width filters with an explicit Find topics button, then separate Popular on YouTube and Emerging stories sections. Selecting a story opens the evidence panel without losing scroll position. Keep Save and Create brief visible. No decorative metrics with invented values.
 
-### Supporting document workspace
+**Mobile layout** — Single column, filter sheet with active filter count, full-screen evidence view, sticky primary action that clears the virtual keyboard. Restore focus and scroll position when closing. Keep status changes accessible without relying on color.
 
-After the creator workflow passes, add private text PDF and TXT uploads through signed R2 links, checkpoints, page-aware extraction, deterministic Qdrant upserts and an evidence viewer. Keep the original page-citation fixture, recovery tests and ownership checks in [the document appendix](DOCUMENT-RAG.md). Its previous milestone order is historical. The tickets above govern delivery.
+**Visual system** — Retain the jade identity, Space Grotesk headings and Manrope reading text. Use React, TypeScript, Tailwind, shadcn/ui, Lucide and Motion for React. TanStack Query owns remote state. Keep only temporary layout state in Zustand. Use restrained 160–240 ms transitions and reduced-motion equivalents, visible keyboard focus, light/dark/system themes and accessible controls. Announce loading and errors once. Never animate every generated token.
+
+## Request and failure behavior
+
+Example request for POST /api/v1/discovery follows. The server validates ISO region and supported language choices, trims niche to 1–100 characters, accepts short or long, windowHours in {24,48,168} and limit from 1 to 10.
+
+```json
+{"niche":"AI","region":"IN","language":"en","format":"short","windowHours":48,"limit":10}
+```
+
+Example partial response for a fictional test follows. An empty array with providerStatus unavailable is different from a successful search returning zero results.
+
+```json
+{
+  "runId":"run_17",
+  "asOf":"2026-12-17T12:00:00Z",
+  "status":"partial",
+  "providerStatus":{"youtube":"unavailable","news":"ok"},
+  "chart":[],
+  "topics":[{
+    "id":"topic_17",
+    "title":"An offline AI model on a test device",
+    "kind":"independent_news",
+    "sourceIds":["s1","s2"],
+    "priority":80,
+    "components":{"freshness":30,"corroboration":20,"relevance":20,"novelty":10}
+  }],
+  "limits":{"remainingDiscoveries":4}
+}
+```
+
+### Supporting endpoints and invariants
+
+| Endpoint under /api/v1 | Behavior |
+|---|---|
+| GET /auth/google/start and GET /auth/google/callback | Use a maintained OAuth client, state, nonce, PKCE and verified issuer, audience and identity. Sign-in alone never grants channel access. |
+| GET /me and POST /logout | Return safe profile and preferences or revoke the session. |
+| GET /watchlist and GET /topics/{id}/questions | Cursor-paged owner records. Do not return raw provider credentials or internal model traces. |
+| GET /briefs/{id} and DELETE /briefs/{id} | Retrieve a revision or confirm owner deletion. |
+| PATCH /briefs/{id} | Include expectedRevision. A conflict returns 409 and preserves the local edit for comparison. |
+| GET /briefs/{id}/export?format=json or format=md | Export only the requested reviewed revision. Deny when evidence is missing, invalid or revoked. |
+| DELETE /history/{id} | Remove a run without silently deleting separately saved briefs. |
+
+Use UTC timestamps, opaque IDs and cursor pages of 20 entries by default with maximum 50. For discovery, generation and mutations, hash the request and store an Idempotency-Key per owner and operation. Replaying the same request returns the same result without reserving quota twice. Reject a changed body on the same key. A user cancelling a request must not trigger a duplicate generation.
+
+HTTP 200 covers complete, partial and empty discovery results when at least one source responded successfully. Return 401 for missing identity, 404 for unowned objects, 409 for conflicts, 422 for invalid input, 429 with Retry-After for exhausted quotas and 503 when all relevant sources fail. Keep the last successful result labeled with its age. Never expose provider error bodies.
+
+```json
+{"error":{"code":"PROVIDER_UNAVAILABLE","message":"YouTube results are temporarily unavailable.","retryable":true},"requestId":"req_17"}
+```
+
+## Data lifecycle
+
+| Storage | Key fields and constraints |
+|---|---|
+| users and sessions | Unique issuer + subject. Store session hashes and expiry. Enforce revocation during reads. |
+| discovery_runs | ownerId, query, asOf, evidenceIds, providerStatus, requestId. No permanent third-party chart archive. |
+| sources and topics | Canonical ID, publisherGroup, URL, publishedAt, retrievedAt, permitted excerpt, contentHash, sourceIds and generation. Track reuse permission explicitly. |
+| decisions and watchlists | Unique ownerId + topicId or channelId. Persist decisions separately from automatic matches. |
+| conversations and messages | Scope to owner and topic. Keep ordered revisions, citation IDs and completion state. |
+| briefs | ownerId, topicId, revision, claims, selected title, evidence version, reviewedAt and status. Unique ownerId + briefId + revision. |
+| usage_daily | Unique ownerId + UTC day + operation. Separate global counters and atomic reservations. |
+| research_topics in Qdrant | Deterministic IDs from owner, source, content hash, ordinal and model version. Verify vector dimensions before indexing. Filter before search, recheck MongoDB access after search. |
+
+Discovery runs transition from pending to complete, partial or failed. Topic decisions transition from new to saved, dismissed or covered. Restore is explicit. A brief moves from draft to reviewed. Export records a revision without changing its contents. Editing the brief or withdrawing a cited source clears review. Recheck every reference before export.
+
+Store only permitted content. Keep ephemeral original YouTube results out of the vector store. Preserve sufficient permitted source manifests to rebuild a deleted collection. When the topic index is missing, continue chart browsing and show semantic search as unavailable until rebuilt. Account deletion revokes sessions first, tombstones all private data, then removes vectors, notes, files and generated text through checkpointed cleanup. Surface pending work and provide an operator retry path.
+
+## Brief export contract
+
+Generate an editable **atoms.brief.v1** object. Keep the minimum fields from [YOUTUBE.md](YOUTUBE.md). The JSON is portable. The accompanying Markdown includes the five alternative titles, selected title, suggested visual, timed outline, description, keyword list, hashtags, citations and caveats. Use strings for all opaque IDs. No token, signed file URL or downstream approval belongs in the export.
+
+The following is a synthetic, schema-compatible test export. The reserved example domains are placeholders for original, verified links in a live run.
+
+```json
+{
+  "schema":"atoms.brief.v1",
+  "topic":"An offline AI model on a test device",
+  "audience":"Beginner developers",
+  "language":"en",
+  "region":"IN",
+  "format":"short",
+  "durationSec":30,
+  "hook":"What still works when Wi-Fi disappears?",
+  "angle":"Reproduce one offline test and explain its limits.",
+  "sources":[
+    {"id":"s1","kind":"article","title":"Lab test","url":"https://example.org/report","publishedAt":"2026-12-17T00:00:00Z","excerpt":"The demo ran offline on one test device."},
+    {"id":"s2","kind":"article","title":"Independent trial","url":"https://example.com/test","publishedAt":"2026-12-16T16:00:00Z","excerpt":"The test device completed the local task without a network connection."}
+  ],
+  "claims":[{"text":"The reported demonstration ran offline on a test device.","sourceIds":["s1","s2"]}],
+  "reviewRequired":true
+}
+```
+
+**Validation** — Require nonempty topic, audience, hook and angle, positive integer duration, short or long format, unique source IDs, at least one supported claim and valid references for every claim. Require an HTTPS URL and publication timestamp for external articles. Keep reviewRequired true for downstream review. Never auto-fetch imported URLs. Reject unresolved citations with a correction action. Start short presets at 15, 30 and 60 seconds. Long-form briefs allow a creator-chosen target. These are planning presets.
+
+**Handoff test** — Download JSON, parse it independently and compare topic, duration and references to the saved revision. Also verify that a deleted source and an unknown schema version fail validation. If Agent import is unavailable, the Markdown file must still support manual production.
+
+## Implementation sequence for the codebase
+
+Keep backend/main.py as the FastAPI entry point. Retain backend/demo.py for isolated fixtures. Add the following modules in ticket order. Each provider must be replaceable with a fixed test adapter.
+
+| Layer | Proposed modules | Responsibility |
+|---|---|---|
+| Core | backend/app/core/settings.py, auth.py, usage.py, errors.py | Validated configuration, session boundary, request IDs and quotas |
+| Providers | backend/app/providers/youtube.py, feeds.py, gemini.py, vectors.py | Bounded requests, normalization, health and redaction |
+| Services | backend/app/services/discovery.py, ranking.py, evidence.py, briefs.py | Deterministic ranking, source verification, claim checks and export |
+| Persistence | backend/app/repositories/ and backend/scripts/ | PyMongo queries, repeatable indexes, data cleanup and Qdrant rebuild |
+| HTTP | backend/app/api/ and backend/app/schemas/ | FastAPI routers and Pydantic contracts |
+| Web | frontend/src/routes/, features/, components/ui/, lib/ | Typed API calls, query keys, pages, reusable states and accessibility |
+| Quality | backend/tests/fixtures/, backend/tests/contracts/, frontend/e2e/ | Frozen provider responses, isolation tests and browser checks |
+
+Reuse the original SavageAtoms behaviors documented in [YOUTUBE.md](YOUTUBE.md), especially topic history, multiple publisher checks, paper identity and stable video IDs. Do not import the original application or inherit its channel, production schedule or spending approvals.
+
+## Deployment and recovery
+
+1. **Baseline** — Inspect the independent Git repository, use Node 24 and Python 3.12, run npm ci and npm run build in frontend, then python -m unittest -v in backend using its virtual environment. Check the keyless sample first. Record results in PROJECT_STATUS.md. Keep credentials out of commits.
+2. **Hosted demo** — Use render.yaml with backend as root, one Uvicorn worker and /health. Set VITE_API_BASE_URL on Vercel to the assigned HTTPS backend origin, build frontend/dist and set FRONTEND_URL on Render to the exact web origin. Refresh a deep link and repeat after idle. Confirm the new sample shows fictional YouTube ideas.
+3. **Identity** — Introduce APP_MODE with demo as default. Use APP_BASE_URL, a verified AUTH_GOOGLE_ID and matching AUTH_GOOGLE_SECRET, a unique AUTH_SECRET and exact registered callbacks. The original environment had duplicate OAuth pairs. Confirm the correct client. Test browser session behavior on actual deployed domains. When using a same-origin API proxy, place API rewrites before the SPA fallback. Restrict allowed origins, methods and headers, secure session cookies and protect state-changing requests from CSRF.
+4. **Storage** — Use separate scoped credentials in MONGODB_URI and MONGODB_DB=atoms_research. Review Render egress ranges before adding Atlas access. Use a small connection pool. QDRANT_URL, QDRANT_API_KEY and QDRANT_TOPIC_COLLECTION=research_topics are required for semantic research. Verify the embedding dimension and test rebuilding before relying on the free cluster.
+5. **Read-only discovery** — Keep YOUTUBE_API_KEY on Render. Enable the Data API for the correct project. Test one regional chart and independently permitted news feeds. Use fixed allowlisted feed endpoints, timeouts, response size limits and safe XML parsing. Do not fetch arbitrary pasted URLs. Record retrieval times and quota use.
+6. **AI** — Set GEMINI_API_KEY, GEMINI_MODEL, EMBEDDING_MODEL and EMBEDDING_DIM. Verify the selected models and actual quota with synthetic input. Use validated structured output and deterministic scoring outside the model. Keep reusable Qdrant results tenant-scoped. Disable the AI action when configuration is incomplete.
+7. **Optional documents** — Configure R2_ACCOUNT_ID, R2_ENDPOINT, R2_BUCKET, R2_PREFIX, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY only for AR-11. Set QDRANT_COLLECTION=research_documents. Verify upload CORS, short-lived links and cleanup. Follow the [document appendix](DOCUMENT-RAG.md) for page citations.
+8. **Release** — Gate live features behind explicit configuration. Ship to selected testers first. Record a known-good commit before enabling providers. Roll back frontend and API together when contracts change. Pause provider calls before investigating repeated failures, preserve private user data and never replay ambiguous chargeable attempts.
+
+### Budget and service limits
+
+Start with five manual refreshes and ten AI operations per signed-in user per UTC day. Configure separate daily global budgets from remaining account quotas and expected cost per operation. A discovery request may use multiple upstream calls. Stop before the global cap, never silently enable billing and show the reset time. Reserve once per operation, coalesce duplicate requests and limit safe reads to two retries with backoff. No polling loop to keep Render awake.
+
+Use bounded foreground operations. Show a wake-up message and manual retry after a cold start. Persist checkpoints for longer indexing jobs. Never assume a permanent worker. Free allowances and provider terms can change. Check current service dashboards and [engineering references](ENGINEERING.md) before deployment. Redact secret keys, prompts, source text, signed URLs, tokens and raw API responses from logs.
+
+## Release decision
+
+| Test | Pass condition |
+|---|---|
+| Local regression | All existing tests, added provider contract tests and clean production build pass. No live keys needed in CI. |
+| Ranking | The frozen fixture yields 80. Input order, mirrors and unrelated YouTube statistics do not alter that score. Exclude stale and previously covered stories. |
+| Provider failures | Simulate 429, timeout, malformed feed, missing chart and total outage. No unmarked synthetic content. |
+| RAG | At least 17 of 20 labeled questions retrieve the correct passage in the first five. All five unsupported questions abstain. No invalid source IDs. |
+| Privacy | Two accounts attempt cross-access to discovery runs, saved topics, vector results and exports. No disclosure, including after sign-out or deletion. |
+| UX | Confirm all four viewport sizes, keyboard, reduced motion, deep links, cold start and no page overflow. |
+| Portability | Reopen the JSON and Markdown exports independently. Missing references prevent export. Another project is never required to finish the flow. |
+| Deployment | Record the actual commit, CI, frontend and backend URLs, date, provider check, quota behavior and rollback rehearsal. |
+
+**Product measures** — Track time to first saved idea, completed briefs per discovery session, source-opening rate, unsupported-answer rate and failed provider calls. Use aggregate events without raw query text. Proposed usability target is a complete cited brief in five minutes for a returning creator on a warm deployment. Measure before promising any latency.
+
+**Done means** a creator can discover real, separately attributed signals, inspect evidence, save an original idea, ask a supported follow-up, export a valid brief and exclude the covered story from future recommendations. A successful local demo is evidence of the starter only.
