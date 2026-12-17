@@ -17,6 +17,8 @@ The sample works end to end on Windows. Hosted verification is pending. The scaf
 
 ## Hosted release gate
 
+GitHub Actions reported success for the `dev` baseline at `d581136`. The Vercel repository import requires a GitHub login connection for the target account. Render account access is pending. Hosted URLs, cold-start behavior and paired rollback still require verification.
+
 | Evidence | Status |
 | --- | --- |
 | Release commit, rollback commit, Vercel URL, Render health URL | Pending first hosted deployment |
@@ -26,3 +28,9 @@ The sample works end to end on Windows. Hosted verification is pending. The scaf
 ## YouTube discovery revision
 
 The v3 starter uses synthetic story fixtures and retains Guide 1 as a regression case. The first live proof now checks a regional YouTube chart and independent news sources separately. PDF search is deferred. Authentication, R2 uploads, MongoDB, Qdrant, LangChain and Gemini remain future milestones. The live UI will add shadcn/ui primitives as dialogs and sheets land.
+
+### First sprint · keyless discovery verification
+
+`/demo/evidence` submits to `POST /api/v1/demo/discovery`. Both provider adapters use fictional observations frozen at 2026-12-17 12:00 UTC. The AI case scores 80/100 and exposes its four components and two dated excerpts. The chart stays visible when news has no eligible stories. Production feeds, regional chart access and private workflows remain pending.
+
+All 13 backend tests and the production build passed locally. Contract tests exercise stale and syndicated items, future dates, prior coverage, chart independence, partial results and sanitized total outage. Headless Chrome verified the real local HTTP flow, keyboard evidence disclosure, deep-link refresh and absence of horizontal overflow at 360, 390, 768 and 1440 px. The default local frontend and API use ports 5173 and 8000.
